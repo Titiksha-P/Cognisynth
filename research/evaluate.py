@@ -117,7 +117,7 @@ def main():
  lines+=["","## Interpretation limits","","This is a finite synthetic test of the current validator and compiler adapters. It does not establish safety certification, operational reliability, or real-world failure probability."]
  (OUT/"research_evaluation_report.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
  print(json.dumps({"fixtures":len(rows),"unsafe_mutations":n,"false_acceptances":false,"false_acceptance_rate":false/denominator if denominator else None,"generated_mutation_false_acceptance_rate":generated_false/n if n else None,"output":str(OUT)},indent=2))
-  if failed: raise SystemExit(f"Research evaluation found {len(failed)} expectation mismatch(es). See research/results/failed_cases.csv.")
+ if failed: raise SystemExit(f"Research evaluation found {len(failed)} expectation mismatch(es). See research/results/failed_cases.csv.")
 if __name__=="__main__":main()
 
 # CI trigger: execute the research evaluation workflow on this branch.
