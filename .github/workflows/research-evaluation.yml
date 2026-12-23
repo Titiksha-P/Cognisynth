@@ -21,6 +21,7 @@ jobs:
       - run: python -m pip install "pydantic>=2.7,<3.0"
       - run: python research/evaluate.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: cognisynth-research-evaluation
           path: research/results/
