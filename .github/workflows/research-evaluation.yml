@@ -1,0 +1,27 @@
+name: Research evaluation
+on:
+  push:
+    branches: [research/experimental-edge-cases]
+    paths:
+      - "research/**"
+      - "core/**"
+      - "safety/**"
+      - "requirements.txt"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install "pydantic>=2.7,<3.0"
+      - run: python research/evaluate.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cognisynth-research-evaluation
+          path: research/results/
+          if-no-files-found: error
