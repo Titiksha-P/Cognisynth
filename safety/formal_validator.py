@@ -53,7 +53,7 @@ def _nodes_reach_home(navigation_graph: Dict[str, List[str]]) -> tuple[bool, str
 
 
 class UIBlueprint(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
     visible_controls: List[str] = Field(min_length=1)
     visible_streams: List[str] = Field(default_factory=list)
     collapsed_streams: List[str] = Field(default_factory=list)
@@ -138,6 +138,11 @@ def validate_proposal(
     def add(code: str, message: str) -> None:
         violations.append(Violation(code=code, message=message))
 
+    # Control identifiers represent unique rendered controls; duplicates are invalid.
+    if len(proposal.visible_controls) != len(set(proposal.visible_controls)):
+        add("DUPLICATE_VISIBLE_CONTROL", "Visible controls must contain unique identifiers.")
+    if len(proposal.visible_streams) != len(set(proposal.visible_streams)):
+        add("DUPLICATE_VISIBLE_STREAM", "Visible streams must contain unique identifiers.")
     visible = set(proposal.visible_controls)
     for control in sorted(CRITICAL_CONTROLS):
         if control not in visible:
