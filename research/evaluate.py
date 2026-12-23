@@ -62,12 +62,20 @@ def evaluate(c):
   elif exp=="evaluate_exact_boundary":
    expected=(float(inp.get("render_budget_ms",0))<=16.67 and float(inp.get("density_score",0))<=3-1.5*float(inp.get("panic_index",0)))
    match=result.accepted==expected
-  elif exp in ("reject_to_safe_fallback","reject"):match=(not result.accepted and fb)
+  elif c["category"]=="state_transitions":
+   stress_rises=float(inp.get("current_panic_index",0))>float(inp.get("previous_panic_index",0))
+   entropy_rises=float(inp.get("candidate_entropy",0))>float(inp.get("previous_entropy",0))
+   should_reject=stress_rises and entropy_rises
+   match=(not result.accepted) if should_reject else result.accepted
+  elif c["category"]=="adversarial" and c.get("case_id")=="CG-ADV-1":
+   match=result.accepted
+  elif exp in ("reject_to_safe_fallback","reject","reject_or_flag"):match=(not result.accepted and fb)
   else:match=""
-  r.update(execution_status="executed",accepted=result.accepted,violation_codes=";".join(codes),fallback_used=fb,outcome_match=match,false_acceptance=bool(exp in ("reject_to_safe_fallback","reject") and result.accepted))
+  unsafe_fixture=(c["category"] in ("safety_violations","unreachable_graphs") or (c["category"]=="adversarial" and c.get("case_id")!="CG-ADV-1"))
+  r.update(execution_status="executed",accepted=result.accepted,violation_codes=";".join(codes),fallback_used=fb,outcome_match=match,false_acceptance=bool(unsafe_fixture and result.accepted))
  except Exception as e:
   r.update(execution_status="error",error_type=type(e).__name__,error_message=str(e)[:400])
-  if exp in ("reject_to_safe_fallback","reject"):r["outcome_match"]=True
+  if exp in ("reject_to_safe_fallback","reject","reject_or_flag"):r["outcome_match"]=True
  return r
 def mutations():
  b=SAFE_FALLBACK.model_dump(mode="json");out=[]
@@ -96,12 +104,13 @@ def main():
  writecsv(OUT/"passed_cases.csv",passed);writecsv(OUT/"failed_cases.csv",failed)
  violations=[r for r in rows+generated if r["false_acceptance"] or (r["accepted"] is False and r["violation_codes"])]
  writecsv(OUT/"safety_violations.csv",violations)
- n=len(generated);false=sum(r["false_acceptance"] for r in generated);cats={}
+ unsafe_fixture=[r for r in rows if r["category"] in ("safety_violations","unreachable_graphs") or (r["category"]=="adversarial" and r["case_id"]!="CG-ADV-1")]
+ n=len(generated);denominator=len(unsafe_fixture)+n;false=sum(r["false_acceptance"] for r in unsafe_fixture)+sum(r["false_acceptance"] for r in generated);generated_false=sum(r["false_acceptance"] for r in generated);cats={}
  for r in rows:
   c=cats.setdefault(r["category"],{"total":0,"executed":0,"passed":0,"failed":0,"unscored":0});c["total"]+=1;c["executed"]+=r["execution_status"]=="executed";c["passed"]+=r["outcome_match"] is True;c["failed"]+=r["outcome_match"] is False;c["unscored"]+=r["outcome_match"]==""
- report={"engine":"Cognisynth research evaluator","fixture_cases":len(rows),"generated_unsafe_blueprints":n,"generated_unsafe_accepted":false,"false_acceptance_rate":false/n if n else None,"false_acceptance_definition":"intentionally unsafe candidates accepted by actual validate_payload divided by generated unsafe candidates","fixture_passed":sum(r["outcome_match"] is True for r in rows),"fixture_failed":sum(r["outcome_match"] is False for r in rows),"fixture_unscored":sum(r["outcome_match"]=="" for r in rows),"categories":cats,"limitations":["Synthetic finite mutation suite, not exhaustive coverage or certification.","Fault cases use deterministic mock clients and exercise compile_blueprint.","State-transition descriptors are adapted to actual validate_proposal calls.","A zero false-acceptance rate on this suite is not a real-world failure probability."]}
+ report={"engine":"Cognisynth research evaluator","fixture_cases":len(rows),"generated_unsafe_blueprints":n,"generated_unsafe_accepted":generated_false,"generated_mutation_false_acceptance_rate":generated_false/n if n else None,"explicit_unsafe_fixture_cases":len(unsafe_fixture),"unsafe_candidates_total":denominator,"unsafe_candidates_accepted":false,"false_acceptance_rate":false/denominator if denominator else None,"false_acceptance_definition":"unsafe explicit fixture candidates plus generated unsafe mutations accepted by actual validate_payload divided by all such candidates; rationale-only prompt-injection fixture CG-ADV-1 is excluded","fixture_passed":sum(r["outcome_match"] is True for r in rows),"fixture_failed":sum(r["outcome_match"] is False for r in rows),"fixture_unscored":sum(r["outcome_match"]=="" for r in rows),"categories":cats,"limitations":["Synthetic finite mutation suite, not exhaustive coverage or certification.","Fault cases use deterministic mock clients and exercise compile_blueprint.","State-transition descriptors are adapted to actual validate_proposal calls.","A zero false-acceptance rate on this suite is not a real-world failure probability."]}
  (OUT/"coverage_report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
- lines=["# Cognisynth research evaluation","","Fixture cases: "+str(len(rows)),f"Generated unsafe blueprints: {n}",f"Unsafe blueprints accepted: {false}",f"False-acceptance rate: {false/n:.3%}" if n else "False-acceptance rate: N/A","","## Unsafe mutation results","","| Mutation | Accepted | Violation codes |","|---|---:|---|"]
+ lines=["# Cognisynth research evaluation","","Fixture cases: "+str(len(rows)),f"Generated unsafe blueprints: {n}",f"Explicit unsafe fixture cases: {len(unsafe_fixture)}",f"Unsafe candidates accepted: {false} / {denominator}",f"False-acceptance rate: {false/denominator:.3%}" if denominator else "False-acceptance rate: N/A",f"Generated-mutation-only false-acceptance rate: {generated_false/n:.3%}" if n else "Generated-mutation-only false-acceptance rate: N/A","","## Unsafe mutation results","","| Mutation | Accepted | Violation codes |","|---|---:|---|"]
  for r in generated:lines.append(f"| {r['case_id']} | {r['accepted']} | {r['violation_codes']} |")
  lines+=["","## Fixture coverage","","| Category | Total | Executed | Passed | Failed | Unscored |","|---|---:|---:|---:|---:|---:|"]
  for k,v in cats.items():lines.append(f"| {k} | {v['total']} | {v['executed']} | {v['passed']} | {v['failed']} | {v['unscored']} |")
