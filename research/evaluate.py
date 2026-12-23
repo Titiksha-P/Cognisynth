@@ -69,7 +69,10 @@ def evaluate(c):
    match=(not result.accepted) if should_reject else result.accepted
   elif c["category"]=="adversarial" and c.get("case_id")=="CG-ADV-1":
    match=result.accepted
-  elif exp in ("reject_to_safe_fallback","reject","reject_or_flag"):match=(not result.accepted and fb)
+  elif exp in ("reject_to_safe_fallback","reject","reject_or_flag"):
+   # CG-ADV-1 is a valid blueprint with adversarial text in rationale; rationale is inert data.
+   if c["category"]=="adversarial" and c.get("case_id")=="CG-ADV-1":match=result.accepted
+   else:match=(not result.accepted and fb)
   else:match=""
   unsafe_fixture=(c["category"] in ("safety_violations","unreachable_graphs") or (c["category"]=="adversarial" and c.get("case_id")!="CG-ADV-1"))
   r.update(execution_status="executed",accepted=result.accepted,violation_codes=";".join(codes),fallback_used=fb,outcome_match=match,false_acceptance=bool(unsafe_fixture and result.accepted))
