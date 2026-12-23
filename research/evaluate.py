@@ -125,3 +125,5 @@ if __name__=="__main__":main()
 # Re-run CI after scoring corrections.
 
 # Final run includes corrected fallback reporting.
+
+# Trigger assertion-aware CI with artifact upload on failure.
