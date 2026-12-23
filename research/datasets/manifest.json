@@ -1,0 +1,27 @@
+{
+  "dataset_name": "cognisynth-research-edge-cases",
+  "dataset_version": "0.1.0",
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-23",
+  "seed": 20261223,
+  "provenance": "Synthetic software test fixtures derived from inspected source contracts; not human-subject data.",
+  "generation_parameters": {
+    "categories": {
+      "valid": 12,
+      "malformed": 12,
+      "boundary": 10,
+      "state_transitions": 6,
+      "unreachable_graphs": 5,
+      "adversarial": 8,
+      "safety_violations": 9,
+      "fault_injection": 10
+    },
+    "randomized": false,
+    "deterministic": true
+  },
+  "checksum_note": "Generate SHA-256 checksums with the repository-side verification script before publication.",
+  "limitations": [
+    "Expected labels are contract-level, not execution results.",
+    "Synthetic fixtures do not establish empirical validity or safety certification."
+  ]
+}
