@@ -31,17 +31,21 @@ jobs:
         run: python research/validate_dataset.py
       - name: Run research evaluation and generated unsafe mutations
         run: python research/evaluate.py
-      - name: Enforce zero false acceptance in finite unsafe-candidate suite
+      - name: Enforce strict fixture scoring and zero false acceptance
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
           report = json.loads(Path("research/results/coverage_report.json").read_text())
+          if report["fixture_failed"] != 0:
+              raise SystemExit(f"Research expectation mismatches: {report['fixture_failed']}")
+          if report["fixture_unscored"] != 0:
+              raise SystemExit(f"Unscored research fixtures: {report['fixture_unscored']}")
           if report["unsafe_candidates_accepted"] != 0:
               raise SystemExit(f"Unsafe candidates accepted: {report['unsafe_candidates_accepted']}")
           if report["generated_unsafe_accepted"] != 0:
               raise SystemExit(f"Generated unsafe mutations accepted: {report['generated_unsafe_accepted']}")
-          print(f"PASS: {report['unsafe_candidates_total']} finite unsafe candidates; zero false acceptances")
+          print(f"PASS: {report['fixture_passed']} fixtures scored; {report['unsafe_candidates_total']} finite unsafe candidates; zero false acceptances")
           PY
       - name: Upload research evidence
         if: always()
