@@ -14,6 +14,15 @@ for filename in sorted(discovered_files - expected_files):
 for filename in sorted(expected_files - discovered_files):
     errors.append(f"missing dataset: {filename}")
 
+allowed_statuses = {
+    "evaluate_invariants",
+    "reject_to_safe_fallback",
+    "evaluate_exact_boundary",
+    "test_temporal_invariant",
+    "accept",
+    "reject_or_flag",
+    "harness_required",
+}
 seen = set()
 total = 0
 for category, expected_count in expected.items():
@@ -53,10 +62,12 @@ for category, expected_count in expected.items():
         status = outcome.get("status") if isinstance(outcome, dict) else None
         if not isinstance(status, str) or not status.strip():
             errors.append(f"{path.name}:{number}: expected_outcome.status must be explicit")
+        elif status not in allowed_statuses:
+            errors.append(f"{path.name}:{number}: unknown expected_outcome.status {status!r}")
     if count != expected_count:
         errors.append(f"{path.name}: manifest expects {expected_count} cases, found {count}")
     total += count
 
 if errors:
     raise SystemExit("DATASET INTEGRITY: FAIL\n- " + "\n- ".join(errors))
-print(f"DATASET INTEGRITY: PASS ({total} cases; {len(expected)} categories; unique IDs; manifest counts match; no unmanifested datasets)")
+print(f"DATASET INTEGRITY: PASS ({total} cases; {len(expected)} categories; unique IDs; manifest counts match; all statuses recognized)")
