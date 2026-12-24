@@ -4,14 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, research/experimental-edge-cases]
-    paths:
-      - "research/**"
-      - "core/**"
-      - "safety/**"
-      - "tests/**"
-      - "requirements.txt"
-      - ".github/workflows/research-evaluation.yml"
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -34,8 +27,22 @@ jobs:
           cache: pip
       - name: Install project dependencies
         run: python -m pip install -r requirements.txt
+      - name: Validate fixture integrity and manifest counts
+        run: python research/validate_dataset.py
       - name: Run research evaluation and generated unsafe mutations
         run: python research/evaluate.py
+      - name: Enforce zero false acceptance in finite unsafe-candidate suite
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("research/results/coverage_report.json").read_text())
+          if report["unsafe_candidates_accepted"] != 0:
+              raise SystemExit(f"Unsafe candidates accepted: {report['unsafe_candidates_accepted']}")
+          if report["generated_unsafe_accepted"] != 0:
+              raise SystemExit(f"Generated unsafe mutations accepted: {report['generated_unsafe_accepted']}")
+          print(f"PASS: {report['unsafe_candidates_total']} finite unsafe candidates; zero false acceptances")
+          PY
       - name: Upload research evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -57,10 +64,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Install project dependencies
-        run: python -m pip install -r requirements.txt
-      - name: Install browser runtime
-        run: python -m playwright install --with-deps chromium
+      - name: Install project and browser dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
       - name: Run validator and compiler tests
         run: python -m unittest discover -s tests -v
       - name: Run formal safety validator
@@ -69,3 +77,10 @@ jobs:
         run: python research/evaluate.py
       - name: Check JavaScript runtime syntax
         run: node --check core/jspsych_runtime_bridge.js
+      - name: Upload safety evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cognisynth-safety-validation
+          path: research/results/
+          if-no-files-found: error
