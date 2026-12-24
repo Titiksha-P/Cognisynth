@@ -14,6 +14,7 @@ jobs:
   research-evaluation:
     name: Research evaluation
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -21,6 +22,10 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: python -m pip install -r requirements.txt
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
       - name: Validate fixture integrity and manifest counts
         run: python research/validate_dataset.py
       - name: Run executable research evaluation and mutation suite
@@ -40,15 +45,21 @@ jobs:
   safety-validation:
     name: Safety validation and mutations
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
       - run: python -m pip install -r requirements.txt
+      - name: Install browser runtime
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
       - run: python -m unittest discover -s tests -v
       - run: python -m safety.formal_validator
       - run: node --check core/jspsych_runtime_bridge.js
