@@ -1,28 +1,71 @@
-name: Research evaluation
+name: Cognisynth required research checks
+
 on:
+  pull_request:
+    branches: [main]
   push:
-    branches: [research/experimental-edge-cases]
+    branches: [main, research/experimental-edge-cases]
     paths:
       - "research/**"
       - "core/**"
       - "safety/**"
+      - "tests/**"
       - "requirements.txt"
+      - ".github/workflows/research-evaluation.yml"
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: cognisynth-research-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  evaluate:
+  research-evaluation:
+    name: Research evaluation
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install "pydantic>=2.7,<3.0"
-      - run: python research/evaluate.py
-      - uses: actions/upload-artifact@v4
+          cache: pip
+      - name: Install project dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run research evaluation and generated unsafe mutations
+        run: python research/evaluate.py
+      - name: Upload research evidence
         if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: cognisynth-research-evaluation
           path: research/results/
           if-no-files-found: error
+
+  safety-validation-and-mutations:
+    name: Safety validation and mutations
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install project dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Install browser runtime
+        run: python -m playwright install --with-deps chromium
+      - name: Run validator and compiler tests
+        run: python -m unittest discover -s tests -v
+      - name: Run formal safety validator
+        run: python -m safety.formal_validator
+      - name: Run generated unsafe mutation suite
+        run: python research/evaluate.py
+      - name: Check JavaScript runtime syntax
+        run: node --check core/jspsych_runtime_bridge.js
